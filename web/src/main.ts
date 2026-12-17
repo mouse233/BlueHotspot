@@ -37,7 +37,7 @@ function unavailableReason(): string {
   if (onIos && standalone) {
     return 'Pages added to the Home Screen cannot load the beacio Safari extension. Open this page in Safari with beacio installed to control the hotspot.';
   }
-  return 'This browser cannot connect over Bluetooth. Use Chrome or Edge on desktop, Chrome on Android, or the beacio Safari extension on iPhone and iPad.';
+  return 'This browser cannot connect over Bluetooth. Use Chrome on Windows, macOS, ChromeOS, or Android, or Edge on Windows or macOS. On iPhone and iPad, try beacio in a Safari tab.';
 }
 
 const unavailable = unavailableReason();

@@ -8,96 +8,26 @@ on:
 permissions:
   contents: write
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
-  ios:
-    name: Build unsigned iOS IPA
-    runs-on: macos-latest
-
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate Xcode project
-        working-directory: ios
-        run: xcodegen generate --spec project.yml
-
-      - name: Build unsigned app
-        working-directory: ios
-        env:
-          DERIVED_DATA: ${{ runner.temp }}/BlueHotspot-DerivedData
-        run: |
-          set -euo pipefail
-
-          project_file="$(find . -maxdepth 1 -name '*.xcodeproj' -print -quit)"
-          if [[ -z "$project_file" ]]; then
-            echo 'No Xcode project was generated.' >&2
-            exit 1
-          fi
-
-          scheme="$(basename "$project_file" .xcodeproj)"
-          xcodebuild \
-            -project "$project_file" \
-            -scheme "$scheme" \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath "$DERIVED_DATA" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY='' \
-            build
-
-          app_path="$(find "$DERIVED_DATA/Build/Products/Release-iphoneos" -maxdepth 1 -type d -name '*.app' -print -quit)"
-          if [[ -z "$app_path" ]]; then
-            echo 'The unsigned iOS app was not produced.' >&2
-            exit 1
-          fi
-
-          rm -rf "$RUNNER_TEMP/Payload"
-          mkdir -p "$RUNNER_TEMP/Payload"
-          ditto "$app_path" "$RUNNER_TEMP/Payload/$(basename "$app_path")"
-          mkdir -p "$RUNNER_TEMP/release-assets"
-          (cd "$RUNNER_TEMP" && zip -qry \
-            "release-assets/BlueHotspot-${GITHUB_REF_NAME}-ios-unsigned.ipa" Payload)
-
-      - name: Upload iOS IPA artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: BlueHotspot-unsigned-ipa
-          path: ${{ runner.temp }}/release-assets/BlueHotspot-${{ github.ref_name }}-ios-unsigned.ipa
-          if-no-files-found: error
-
   android:
-    name: Build signed Android APKs
+    name: Build signed Android Server APK
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - app: server
-            module: server
-            alias: bluehotspot-android-server
-          - app: client
-            module: client
-            alias: bluehotspot-android-client
-
     steps:
       - name: Check out source
         uses: actions/checkout@v7
-
       - name: Set up Java
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
@@ -108,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew :${{ matrix.module }}:assembleRelease --stacktrace
+          ./gradlew :server:assembleRelease --stacktrace
 
       - name: Decode signing keystore
         env:
@@ -125,21 +55,17 @@ jobs:
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_SIGNING_KEY_ALIAS: ${{ matrix.alias }}
-          ANDROID_SIGNING_KEY_PASSWORD: ${{ matrix.app == 'server' && secrets.ANDROID_SERVER_KEY_PASSWORD || secrets.ANDROID_CLIENT_KEY_PASSWORD }}
+          ANDROID_SERVER_KEY_PASSWORD: ${{ secrets.ANDROID_SERVER_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-
-          if [[ -z "$ANDROID_KEYSTORE_PASSWORD" || -z "$ANDROID_SIGNING_KEY_PASSWORD" ]]; then
-            echo 'ANDROID_KEYSTORE_PASSWORD and the selected alias password are required.' >&2
+          if [[ -z "$ANDROID_KEYSTORE_PASSWORD" || -z "$ANDROID_SERVER_KEY_PASSWORD" ]]; then
+            echo 'ANDROID_KEYSTORE_PASSWORD and ANDROID_SERVER_KEY_PASSWORD are required.' >&2
             exit 1
           fi
 
-          unsigned_apk="$(find . -type f -path '*/build/outputs/apk/release/*.apk' \
-            \( -name '*unsigned*.apk' -o -name '*release*.apk' \) \
-            -print | sort | head -n 1)"
-          if [[ -z "$unsigned_apk" ]]; then
-            echo 'The release APK was not produced.' >&2
+          unsigned_apk="server/build/outputs/apk/release/server-release-unsigned.apk"
+          if [[ ! -f "$unsigned_apk" ]]; then
+            echo 'The Android Server release APK was not produced.' >&2
             exit 1
           fi
 
@@ -152,44 +78,35 @@ jobs:
           fi
 
           mkdir -p "$RUNNER_TEMP/release-assets"
-          aligned_apk="$RUNNER_TEMP/BlueHotspot-${{ matrix.app }}-release-aligned.apk"
-          signed_apk="$RUNNER_TEMP/release-assets/BlueHotspot-${GITHUB_REF_NAME}-android-${{ matrix.app }}-release.apk"
-
+          aligned_apk="$RUNNER_TEMP/BlueHotspot-server-release-aligned.apk"
+          signed_apk="$RUNNER_TEMP/release-assets/BlueHotspot-${GITHUB_REF_NAME}-android-server-release.apk"
           "$zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
           "$apksigner" sign \
             --ks "$RUNNER_TEMP/bluehotspot-release.jks" \
-            --ks-key-alias "$ANDROID_SIGNING_KEY_ALIAS" \
+            --ks-key-alias bluehotspot-android-server \
             --ks-pass "env:ANDROID_KEYSTORE_PASSWORD" \
-            --key-pass "env:ANDROID_SIGNING_KEY_PASSWORD" \
+            --key-pass "env:ANDROID_SERVER_KEY_PASSWORD" \
             --out "$signed_apk" \
             "$aligned_apk"
           "$apksigner" verify --verbose "$signed_apk"
 
-      - name: Upload Android APK artifact
+      - name: Upload Android Server APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: BlueHotspot-signed-apk-${{ matrix.app }}
-          path: ${{ runner.temp }}/release-assets/BlueHotspot-${{ github.ref_name }}-android-${{ matrix.app }}-release.apk
+          name: BlueHotspot-signed-apk-server
+          path: ${{ runner.temp }}/release-assets/BlueHotspot-${{ github.ref_name }}-android-server-release.apk
           if-no-files-found: error
 
   release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    needs: [ios, android]
-
+    needs: android
     steps:
-      - name: Download iOS artifact
+      - name: Download Android Server APK
         uses: actions/download-artifact@v8
         with:
-          name: BlueHotspot-unsigned-ipa
+          name: BlueHotspot-signed-apk-server
           path: release-assets
-
-      - name: Download Android artifacts
-        uses: actions/download-artifact@v8
-        with:
-          pattern: BlueHotspot-signed-apk-*
-          path: release-assets
-          merge-multiple: true
 
       - name: Create or update GitHub Release
         env:
@@ -197,19 +114,18 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-
-          mapfile -t assets < <(find release-assets -maxdepth 1 -type f -print | sort)
-          if [[ "${#assets[@]}" -ne 3 ]]; then
-            echo "Expected exactly three release assets, found ${#assets[@]}." >&2
+          asset="release-assets/BlueHotspot-${TAG_NAME}-android-server-release.apk"
+          if [[ ! -f "$asset" ]]; then
+            echo 'The signed Android Server APK was not downloaded.' >&2
             exit 1
           fi
 
           if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG_NAME" "$asset" --repo "$GITHUB_REPOSITORY" --clobber
           else
             release_args=(--repo "$GITHUB_REPOSITORY" --title "$TAG_NAME" --generate-notes)
             if [[ "$TAG_NAME" == *-* ]]; then
               release_args+=(--prerelease)
             fi
-            gh release create "$TAG_NAME" "${release_args[@]}" "${assets[@]}"
+            gh release create "$TAG_NAME" "$asset" "${release_args[@]}"
           fi

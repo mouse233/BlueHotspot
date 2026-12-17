@@ -51,22 +51,17 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Lint
-        run: ./gradlew lint
+        run: ./gradlew :server:lint
 
       - name: Unit tests
-        run: ./gradlew test
+        run: ./gradlew :server:test
 
-      - name: Assemble debug APKs
-        run: ./gradlew assembleDebug
+      - name: Assemble debug APK
+        run: ./gradlew :server:assembleDebug
 
       - name: Upload Android server APK
         uses: actions/upload-artifact@v7
         with:
           name: BlueHotspot-android-server-debug
           path: android/server/build/outputs/apk/debug/server-debug.apk
-
-      - name: Upload Android client APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: BlueHotspot-android-client-debug
-          path: android/client/build/outputs/apk/debug/client-debug.apk
+          if-no-files-found: error
