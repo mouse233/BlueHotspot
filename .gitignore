@@ -14,25 +14,6 @@ web/dist/
 *.iml
 .idea/
 
-# Apple / Xcode
-ios/.build/
-ios/build/
-ios/BlueHotspot.xcodeproj/
-ios/DerivedData/
-ios/*.xcuserstate
-ios/**/*.xcuserstate
-ios/*.xcworkspace/xcuserdata/
-ios/**/*.xcodeproj/xcuserdata/
-
-# HarmonyOS / DevEco
-harmonyos/.hvigor/
-harmonyos/.idea/
-harmonyos/oh_modules/
-harmonyos/**/build/
-harmonyos/**/.cxx/
-harmonyos/.appanalyzer/
-harmonyos/**/.test/
-
 # OS files
 .DS_Store
 Thumbs.db

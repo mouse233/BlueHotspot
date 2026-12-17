@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "BlueHotspotAndroid"
-include(":server", ":client")
+include(":server")

@@ -4,7 +4,7 @@ This is the canonical cross-platform protocol specification.
 
 ## MVP scope
 
-The iPhone is the BLE central and Android is the BLE peripheral/GATT server.
+The controller is the BLE central and Android is the BLE peripheral/GATT server.
 The protocol controls the Android device's system-configured Wi-Fi hotspot.
 
 Hotspot SSID and passphrase are deliberately outside this protocol. BlueHotspot
@@ -12,9 +12,9 @@ does not read, create, modify, transmit, or persist them.
 
 ## Characteristics
 
-- Device Info: Android → iPhone, read-only.
-- Command: iPhone → Android, write.
-- Event: Android → iPhone, notify.
+- Device Info: Android → controller, read-only.
+- Command: controller → Android, write.
+- Event: Android → controller, notify.
 - Pairing: bidirectional, used during first trust establishment.
 
 The Android GATT server requires an encrypted bonded Bluetooth link for all

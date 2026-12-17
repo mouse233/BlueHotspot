@@ -1,166 +1,83 @@
 # BlueHotspot
 
-BlueHotspot lets a controller device start, stop, and inspect the status of an
-Android device's already-configured Wi-Fi hotspot over encrypted Bluetooth Low
-Energy (BLE). It never reads, generates, stores, or transmits the hotspot SSID
-or passphrase.
+BlueHotspot lets you check, start, and stop a nearby Android device’s
+already-configured Wi-Fi hotspot over encrypted Bluetooth Low Energy (BLE).
 
-The Android server uses the permission method explicitly selected in its
-settings: a verified Shizuku session or a KernelSU-compatible ROOT-enabled
-device. It does not silently fall back from one method to the other.
+[Open the official Web Client](https://mouse233.github.io/BlueHotspot/) ·
+[Download Android Server](https://github.com/mouse233/BlueHotspot/releases/latest)
 
-<a href="https://github.com/mouse233/BlueHotspot/releases/latest"><img src="https://raw.githubusercontent.com/rubenpgrady/get-it-on-github/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
+## A Web-first project
 
-[Open BlueHotspot Web](https://mouse233.github.io/BlueHotspot/)
+BlueHotspot now maintains two components. **Android Server** runs on the device
+that provides the hotspot. **Web Client** is the official controller and
+already covers the main tasks of checking, starting, and stopping the hotspot.
+One client keeps the experience consistent across supported platforms, reduces
+maintenance work, and lets development focus on hotspot control and BLE
+reliability.
 
-## Components and status
+Maintenance of the native Android, iOS, and HarmonyOS NEXT controllers has
+ended. Their source code and build instructions are available on the
+[legacy-native-clients branch](https://github.com/mouse233/BlueHotspot/tree/legacy-native-clients)
+and at the
+[native-clients-final tag](https://github.com/mouse233/BlueHotspot/tree/native-clients-final).
+Previously published installers remain available in
+[GitHub Releases](https://github.com/mouse233/BlueHotspot/releases).
 
-| Component | Role | Status |
-| --- | --- | --- |
-| Android server | Controls the Android system hotspot and exposes the BLE GATT service. | Implemented |
-| Android client | Controls an Android server over BLE. | Implemented |
-| iOS client | Controls an Android server over BLE. | Implemented; CI produces an unsigned IPA |
-| Web client | Controls an Android server over Web Bluetooth. | Hosted on GitHub Pages; on-device BLE control testing is pending |
-| HarmonyOS NEXT client | Native ArkTS/ArkUI BLE controller. | **Experimental**; CI builds it, but on-device BLE testing is pending |
+## Install and connect
 
-## Use the web client
+1. On the hotspot device, configure Wi-Fi tethering in Android settings.
+   Install the APK ending in `-android-server-release.apk` from
+   [GitHub Releases](https://github.com/mouse233/BlueHotspot/releases/latest).
+2. Open Android Server, grant the requested Bluetooth permissions, and choose
+   Shizuku or direct Root in the app’s settings. Android Server requires Android
+   16 (API 36) or newer. See the [Android Server guide](android/README.md) for
+   privilege requirements and setup.
+3. On a nearby device, open the [Web Client](https://mouse233.github.io/BlueHotspot/)
+   in a [compatible browser](web/README.md#browser-and-platform-support).
+   Select **Connect device**, choose the server, and accept the system pairing
+   prompt if it appears.
+4. Check or change the hotspot state in the Web Client. After starting the
+   hotspot, join its Wi-Fi network from your device’s system settings.
 
-1. Run the BlueHotspot server on a nearby Android device with its hotspot and
-   permission method configured.
-2. Open the [web client](https://mouse233.github.io/BlueHotspot/) in Chrome or
-   Edge on Windows or macOS, or Chrome on Android. On iPhone or iPad, install
-   the [beacio](https://apps.apple.com/app/beacio/id6761301368) Safari extension
-   (experimental). Safari needs it to connect over Web Bluetooth. Do not add the
-   page to the Home Screen on iPhone or iPad: installed web apps cannot load
-   Safari extensions.
-3. Select **Connect device**, choose the Android server, and accept the system
-   pairing prompt if it appears. You can then check, start, or stop its hotspot.
+Chrome provides Web Bluetooth on Android, Windows, macOS, and ChromeOS.
+Chromium-based Edge is also an option on Windows and macOS. Linux support is
+experimental. Firefox and Safari lack built-in Web Bluetooth. On iPhone and
+iPad, beacio in a regular Safari tab is an experimental option that BlueHotspot
+has yet to verify on-device. Standalone Home Screen web apps cannot load the
+extension. See the [compatibility table](web/README.md#browser-and-platform-support)
+and the [Web Bluetooth API compatibility reference](https://developer.mozilla.org/en-US/docs/Web/API/Bluetooth/requestDevice#browser_compatibility).
 
-The website serves the interface. Hotspot commands travel directly over BLE.
-Open the page once while online to let a browser with service worker support
-cache it for later offline use. See the [Web client guide](web/README.md) for
-setup details and troubleshooting.
+## BLE and hotspot scope
 
-## Requirements
+The website delivers the interface. The Web Client connects directly to Android
+Server over BLE and uses system pairing and link encryption. The
+[v1 protocol](docs/protocol/PROTOCOL.md) includes hotspot status, start and stop
+commands, and optional battery reporting. The project keeps hotspot credentials
+in Android’s system settings and leaves Wi-Fi joining to the user.
 
-### Android server
+## Build and deployment
 
-- Android 16 (API 36) or newer.
-- Bluetooth permission and an enabled Bluetooth adapter.
-- A Shizuku v13+ session started with Root or ADB debugging, or a rooted device
-  that grants BlueHotspot direct superuser access.
-- Permission for the BLE foreground service to keep running.
-
-The `TetheringManager` route requires API 36+ and may require a privileged or
-system install. Declaring `TETHER_PRIVILEGED` does not grant it to a normal APK.
-When Shizuku runs through ADB debugging, the device ROM must grant the shell
-user that permission.
-
-### Controller clients
-
-- **Android:** Android 16 (API 36)+ with Bluetooth enabled.
-- **iOS:** iOS 17+ with Bluetooth permission.
-- **Web:** Bluetooth enabled and a [compatible browser](#use-the-web-client).
-- **HarmonyOS NEXT:** a BLE-capable HarmonyOS NEXT / OpenHarmony device, a
-  compatible DevEco Studio and SDK, and Bluetooth permission. This client is
-  experimental and has not yet received on-device BLE validation.
-
-## What the protocol does
-
-The controller discovers the Android server's encrypted GATT service, pairs at
-the system level, and sends a small set of versioned commands:
-
-`HELLO`, `GET_STATUS`, `START_HOTSPOT`, `STOP_HOTSPOT`, `GET_BATTERY`, and
-`PING`.
-
-The Android server returns status, lifecycle events, the device battery level,
-and stable error names. The web client requests the battery level once per
-connection. A missing battery level leaves hotspot control available.
-BLE link encryption and bonding are the v1 authentication boundary. Full
-application-level identity management, trusted-peer revocation,
-challenge-response, and replay protection are deferred to a later iteration.
-
-The canonical protocol documents are:
-
-- [Protocol framing and commands](docs/protocol/PROTOCOL.md)
-- [GATT service and characteristic UUIDs](docs/protocol/UUIDS.md)
-- [Stable error codes](docs/protocol/ERROR_CODES.md)
-
-## Build and CI
-
-### Android
-
-The development machine is Windows. From `android/`, use the checked-in Gradle
-Wrapper:
-
-```powershell
-.\gradlew.bat test lint assembleDebug
-```
-
-GitHub Actions runs Android lint, unit tests, and debug builds. It uploads
-`BlueHotspot-android-server-debug` and `BlueHotspot-android-client-debug`.
-For Android implementation and privileged-backend details, see
-[android/README.md](android/README.md).
-
-### iOS
-
-The iOS project is generated from `ios/project.yml` with XcodeGen and must be
-built on macOS. The `Build iOS IPA` workflow compiles and packages an unsigned
-`BlueHotspot-unsigned-ipa` artifact. It is a compile/package check only: it
-cannot be installed until Apple signing certificates, provisioning profiles,
-and a signing workflow are configured. See [ios/README.md](ios/README.md).
-
-### Web
-
-The Web client uses HTML, TypeScript, and CSS. Vite builds the static site.
-With Node.js 24 and npm, run:
-
-```sh
-cd web
-npm ci
-npm test
-npm run build
-```
-
-Use `npm run dev` for local development or `npm run preview` to preview the
-production build. The [Web client and GitHub Pages workflow](.github/workflows/web-pages.yml)
-tests and builds the client and publishes `web/dist` on `main`. You can also
-serve that directory over HTTPS on your own host. See the
-[self-hosting and fork instructions](web/README.md#develop-locally-or-self-host).
-
-### HarmonyOS NEXT
-
-Open `harmonyos/` with DevEco Studio and use the compatible SDK selected by the
-IDE. The `HarmonyOS CI` workflow downloads a pinned command-line toolchain,
-verifies its SHA-256 digest, installs dependencies, and builds unsigned HAP and
-APP artifacts named `BlueHotspot-harmonyos-unsigned`.
-
-This is build validation, not device validation: the client still needs
-on-device BLE testing, and its existing Hypium tests require a
-DevEco-compatible local or device test runtime. See
-[HarmonyOS reference notes](docs/harmonyos/README.md).
-
-## Package identifiers
-
-- Android server: `io.github.mouse233.bluehotspot.server`
-- Android client: `io.github.mouse233.bluehotspot.client`
-- iOS client: `io.github.mouse233.bluehotspot.client.ios`
-- HarmonyOS NEXT client: `io.github.mouse233.bluehotspot.client.harmonyos`
+- **Android Server** uses the checked-in Gradle Wrapper under `android/`.
+  [Android CI](.github/workflows/android.yml) runs lint, unit tests, and a debug
+  build, then uploads `BlueHotspot-android-server-debug`. The
+  [Release workflow](.github/workflows/release.yml) builds and publishes a signed
+  server APK for version tags. See the [local build instructions](android/README.md#build).
+- **Web Client** requires Node.js 24 for the CI-equivalent build. From `web/`,
+  run `npm ci`, `npm test`, and `npm run build`. The
+  [GitHub Pages workflow](.github/workflows/web-pages.yml) publishes
+  `web/dist` from `main`. The same static files can be
+  [self-hosted over HTTPS](web/README.md#develop-locally-or-self-host).
 
 ## Repository layout
 
 ```text
-android/          Android server and Android controller client
-ios/              SwiftUI iOS controller and XcodeGen specification
-harmonyos/        ArkTS/ArkUI HarmonyOS NEXT controller (experimental)
-web/              Static Web Bluetooth controller and self-hosting instructions
-docs/protocol/    Platform-neutral BLE protocol specification
-docs/             Architecture, platform notes, and project specification
-.github/          GitHub Actions workflows and the HarmonyOS setup action
+android/server/     Android Server app, BLE service, and tethering control
+android/            Gradle project, wrapper, and Android Server setup guide
+web/                Official Web Client, tests, and deployment guide
+docs/protocol/      BLE v1 framing, UUIDs, and error codes
+docs/               Architecture and project specification
+.github/workflows/  Android CI, Android Server releases, and GitHub Pages
 ```
 
-## Scope
-
-BlueHotspot is intentionally limited to remote control of an already-configured
-Android hotspot. Credential management, Wi-Fi configuration, SSID/password
-transport or storage, and unrelated tethering workflows are outside the MVP.
+[Architecture](docs/ARCHITECTURE.md) ·
+[Project specification](docs/BlueHotspot_PROJECT_SPEC.md)
