@@ -39,3 +39,17 @@ test('battery messages keep the v1 wire format', () => {
   const reply = { type: message.battery, requestId, payload: '87' };
   assert.deepEqual(new FrameDecoder().append(encodeFrame(reply)), [reply]);
 });
+
+test('vpn share messages follow battery codes without colliding with existing v1 frames', () => {
+  assert.equal(message.getBattery, 14);
+  assert.equal(message.battery, 15);
+  assert.equal(message.getVpnShare, 16);
+  assert.equal(message.enableVpnShare, 17);
+  assert.equal(message.disableVpnShare, 18);
+  assert.equal(message.vpnShareStatus, 19);
+
+  const request = encodeFrame({ type: message.getVpnShare, requestId, payload: '' });
+  assert.deepEqual(Buffer.from(request), Buffer.from('0012011000112233445566778899aabbccddeeff', 'hex'));
+  const reply = { type: message.vpnShareStatus, requestId, payload: 'ON' };
+  assert.deepEqual(new FrameDecoder().append(encodeFrame(reply)), [reply]);
+});
