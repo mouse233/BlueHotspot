@@ -181,6 +181,10 @@ main {
   padding: 11px 12px;
 }
 
+.row-divider {
+  border-top: 1px solid var(--border);
+}
+
 .row-icon {
   display: grid;
   flex: none;
@@ -272,6 +276,18 @@ main {
 }
 
 #status-title[data-state="error"] {
+  color: var(--error);
+}
+
+#vpn-status[data-state="active"] {
+  color: var(--success);
+}
+
+#vpn-status[data-state="warn"] {
+  color: var(--warn);
+}
+
+#vpn-status[data-state="error"] {
   color: var(--error);
 }
 

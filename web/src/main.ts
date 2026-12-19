@@ -1,5 +1,11 @@
 import './style.css';
-import { BluetoothSession, chooseDevice, type HotspotStatus } from './bluetooth.ts';
+import {
+  BluetoothSession,
+  chooseDevice,
+  vpnShareLabels,
+  type HotspotStatus,
+  type VpnShareStatus,
+} from './bluetooth.ts';
 
 function element<T extends Element = HTMLElement>(id: string): T {
   const node = document.querySelector<T>(`#${id}`);
@@ -23,6 +29,8 @@ const hotspotFoot = element('hotspot-foot');
 const deviceBattery = element('device-battery');
 const deviceBatteryIcon = element<SVGUseElement>('device-battery-icon');
 const deviceBatteryLevel = element('device-battery-level');
+const vpnShare = element<HTMLButtonElement>('vpn-share');
+const vpnStatus = element('vpn-status');
 
 const defaultDescription = deviceDescription.textContent ?? '';
 
@@ -61,8 +69,9 @@ type ConnectionState = 'disconnected' | 'choosing' | 'connecting' | 'connected';
 let session: BluetoothSession | undefined;
 let connection: ConnectionState = 'disconnected';
 let hotspot: HotspotStatus | undefined;
+let vpn: VpnShareStatus | undefined;
 let battery: number | null = null;
-let action: 'refresh' | 'start' | 'stop' | undefined;
+let action: 'refresh' | 'start' | 'stop' | 'vpn-on' | 'vpn-off' | undefined;
 
 function deviceName(): string {
   return session?.device.name?.trim() || 'BlueHotspot Android server';
@@ -174,6 +183,22 @@ function render(): void {
   refresh.dataset.busy = String(action === 'refresh');
   hotspotFoot.hidden = !connected;
   hotspotFoot.dataset.empty = String(!copy.description);
+
+  const vpnOn = vpn === 'ON' || vpn === 'WAITING_FOR_VPN' || vpn === 'CLEANUP_FAILED';
+  const vpnBusy = action === 'vpn-on' || action === 'vpn-off';
+  vpnShare.setAttribute('aria-checked', String(vpnOn));
+  vpnShare.dataset.busy = String(vpnBusy);
+  vpnShare.setAttribute('aria-busy', String(vpnBusy));
+  vpnShare.disabled = !connected || busy || !vpn || vpn === 'UNSUPPORTED' ||
+    vpn === 'ROOT_REQUIRED' || vpn === 'HOTSPOT_REQUIRED' || (hotspot !== 'ACTIVE' && !vpnOn);
+  vpnStatus.textContent = unavailable ? 'Unavailable in this browser'
+    : vpnBusy ? 'Updating…'
+    : vpn ? vpnShareLabels[vpn]
+    : connected ? 'Checking…' : 'Connect a device to continue.';
+  vpnStatus.dataset.state = !vpnBusy && vpn === 'ON' ? 'active'
+    : !vpnBusy && vpn === 'WAITING_FOR_VPN' ? 'warn'
+    : !vpnBusy && (vpn === 'OFFLOAD_ACTIVE' || vpn === 'FAILED' || vpn === 'CLEANUP_FAILED') ? 'error'
+    : 'default';
 }
 
 function resetConnection(expected: BluetoothSession | undefined): void {
@@ -182,6 +207,7 @@ function resetConnection(expected: BluetoothSession | undefined): void {
   session = undefined;
   connection = 'disconnected';
   hotspot = undefined;
+  vpn = undefined;
   battery = null;
   action = undefined;
   showNotice(hotspotNotice);
@@ -211,6 +237,11 @@ async function connectDevice(): Promise<void> {
       status: (status) => {
         if (session !== selected) return;
         hotspot = status;
+        render();
+      },
+      vpnStatus: (status) => {
+        if (session !== selected) return;
+        vpn = status;
         render();
       },
       battery: (level) => {
@@ -259,7 +290,8 @@ async function runAction(next: NonNullable<typeof action>): Promise<void> {
   action = next;
   render();
   try {
-    if (next === 'refresh') await current.readStatus();
+    if (next === 'refresh') await current.refresh();
+    else if (next === 'vpn-on' || next === 'vpn-off') await current.setVpnSharing(next === 'vpn-on');
     else await current.setHotspot(next === 'start');
   } catch (error) {
     if (current === session) showNotice(hotspotNotice, errorText(error));
@@ -277,6 +309,10 @@ hotspotToggle.addEventListener('click', () => {
   void runAction(hotspot === 'ACTIVE' ? 'stop' : 'start');
 });
 refresh.addEventListener('click', () => runAction('refresh'));
+vpnShare.addEventListener('click', () => {
+  const vpnOn = vpn === 'ON' || vpn === 'WAITING_FOR_VPN' || vpn === 'CLEANUP_FAILED';
+  void runAction(vpnOn ? 'vpn-off' : 'vpn-on');
+});
 render();
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

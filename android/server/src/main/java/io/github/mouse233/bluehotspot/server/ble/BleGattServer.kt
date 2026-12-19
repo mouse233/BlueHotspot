@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import io.github.mouse233.bluehotspot.server.battery.BatteryLevelProvider
 import io.github.mouse233.bluehotspot.server.tethering.TetheringController
 import io.github.mouse233.bluehotspot.server.tethering.TetheringState
+import io.github.mouse233.bluehotspot.server.tethering.VpnSharingController
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,12 +45,13 @@ data class BleConnectedDevice(
     val name: String,
 )
 
-/** Android BLE peripheral for the deliberately small, hotspot-only v1 API. */
+/** Android BLE peripheral for the encrypted v1 hotspot API. */
 @SuppressLint("MissingPermission")
 internal class BleGattServer(
     private val context: Context,
     private val tethering: TetheringController,
     private val battery: BatteryLevelProvider,
+    private val vpnSharing: VpnSharingController,
 ) {
     private companion object {
         const val DEVICE_INFO_TEXT = "BlueHotspot/1"
@@ -71,6 +73,7 @@ internal class BleGattServer(
     private val decoders = mutableMapOf<String, BleFrameDecoder>()
     private val connectedDevicesByAddress = mutableMapOf<String, BluetoothDevice>()
     private val subscribedDevices = mutableSetOf<String>()
+    private val vpnClients = mutableSetOf<String>()
     private val mtuByAddress = mutableMapOf<String, Int>()
     private val notifications = ArrayDeque<Notification>()
     private var notificationInFlight: Notification? = null
@@ -273,6 +276,9 @@ internal class BleGattServer(
             scope.launch {
                 tethering.state.collect { current -> broadcastState(current) }
             }
+            scope.launch {
+                vpnSharing.state.collect { broadcastVpnState() }
+            }
         }
     }
 
@@ -291,6 +297,7 @@ internal class BleGattServer(
             decoders.clear()
             connectedDevicesByAddress.clear()
             subscribedDevices.clear()
+            vpnClients.clear()
             mtuByAddress.clear()
             notifications.clear()
             notificationInFlight = null
@@ -308,7 +315,13 @@ internal class BleGattServer(
 
     private fun handleFrame(device: BluetoothDevice, frame: BleFrame) {
         when (frame.type) {
-            BleMessage.HELLO -> send(device, frame.copy(type = BleMessage.HELLO_ACK, payload = "v1"))
+            BleMessage.HELLO -> synchronized(decoders) {
+                val supportsVpn = frame.payload == "VPN_SHARE" && device.address in subscribedDevices
+                if (supportsVpn) vpnClients.add(device.address) else vpnClients.remove(device.address)
+                send(device, frame.copy(type = BleMessage.HELLO_ACK, payload = if (supportsVpn) "v1+vpn-share" else "v1"))
+            }
+            BleMessage.GET_VPN_SHARE, BleMessage.ENABLE_VPN_SHARE, BleMessage.DISABLE_VPN_SHARE ->
+                handleVpnRequest(device, frame)
             BleMessage.GET_STATUS -> sendStatus(device, frame.requestId, tethering.state.value)
             BleMessage.PING -> send(device, frame.copy(type = BleMessage.PONG))
             BleMessage.GET_BATTERY -> sendBattery(device, frame.requestId)
@@ -320,6 +333,47 @@ internal class BleGattServer(
                 tethering.stop()
             }
             else -> send(device, BleFrame(BleMessage.ERROR, frame.requestId, "UNKNOWN_REQUEST"))
+        }
+    }
+
+    private fun handleVpnRequest(device: BluetoothDevice, frame: BleFrame) {
+        if (device.bondState != BluetoothDevice.BOND_BONDED) {
+            send(device, frame.copy(type = BleMessage.ERROR, payload = "NOT_AUTHENTICATED"))
+            return
+        }
+        val session = synchronized(decoders) {
+            decoders[device.address]?.takeIf { device.address in vpnClients }
+        }
+        if (session == null) {
+            send(device, frame.copy(type = BleMessage.ERROR, payload = "UNKNOWN_REQUEST"))
+            return
+        }
+        if (frame.payload.isNotEmpty()) {
+            send(device, frame.copy(type = BleMessage.ERROR, payload = "INVALID_MESSAGE"))
+            return
+        }
+        scope.launch {
+            val stillConnected = synchronized(decoders) {
+                decoders[device.address] === session && device.address in vpnClients
+            }
+            if (!stillConnected) return@launch
+            when (frame.type) {
+                BleMessage.ENABLE_VPN_SHARE -> vpnSharing.setEnabled(true)
+                BleMessage.DISABLE_VPN_SHARE -> vpnSharing.setEnabled(false)
+                else -> Unit
+            }
+            synchronized(decoders) {
+                if (decoders[device.address] === session && device.address in vpnClients) {
+                    send(device, frame.copy(type = BleMessage.VPN_SHARE_STATUS, payload = vpnSharing.state.value.name))
+                }
+            }
+        }
+    }
+
+    private fun broadcastVpnState() = synchronized(decoders) {
+        val frame = BleFrame(BleMessage.VPN_SHARE_STATUS, UUID.randomUUID(), vpnSharing.state.value.name)
+        vpnClients.toList().forEach { address ->
+            connectedDevicesByAddress[address]?.let { send(it, frame) }
         }
     }
 
@@ -420,6 +474,7 @@ internal class BleGattServer(
 
     private fun clearNotificationsLocked(address: String) {
         subscribedDevices.remove(address)
+        vpnClients.remove(address)
         notifications.removeAll { it.device.address == address }
     }
 

@@ -1,13 +1,16 @@
 package io.github.mouse233.bluehotspot.server.tethering
 
+import android.os.Parcelable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
+import kotlinx.parcelize.Parcelize
 
+@Parcelize
 internal data class TetheringBackendResult(
     val errorCode: Int,
     val uid: Int,
     val detail: String,
-) {
+) : Parcelable {
     companion object {
         const val ERROR_OPERATION_UNCERTAIN = -10_000
         const val ERROR_NOT_ROOT = -3
