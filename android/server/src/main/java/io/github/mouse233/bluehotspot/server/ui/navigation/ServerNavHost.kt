@@ -21,6 +21,8 @@ internal fun ServerNavHost(viewModel: AppViewModel) {
     val tetheringState by viewModel.state.collectAsStateWithLifecycle()
     val privilegeState by viewModel.privilegeState.collectAsStateWithLifecycle()
     val connectedDevices by viewModel.connectedDevices.collectAsStateWithLifecycle()
+    val vpnShareState by viewModel.vpnShareState.collectAsStateWithLifecycle()
+    val vpnSharePending by viewModel.vpnSharePending.collectAsStateWithLifecycle()
 
     val popBackStack: () -> Unit = {
         if (backStack.size > 1) {
@@ -42,6 +44,9 @@ internal fun ServerNavHost(viewModel: AppViewModel) {
                         state = tetheringState,
                         privilegeState = privilegeState,
                         connectedDevices = connectedDevices,
+                        vpnShareState = vpnShareState,
+                        vpnSharePending = vpnSharePending,
+                        onVpnSharingChange = viewModel::setVpnSharing,
                         onStart = viewModel::start,
                         onStop = viewModel::stop,
                         onOpenPrivilegeSettings = {

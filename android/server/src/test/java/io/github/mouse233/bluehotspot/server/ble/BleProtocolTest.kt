@@ -52,6 +52,25 @@ class BleProtocolTest {
             BleFrameDecoder().append(reply),
         )
     }
+
+    @Test
+    fun `vpn share messages preserve existing v1 codes and round trip`() {
+        val id = UUID.fromString("00112233-4455-6677-8899-aabbccddeeff")
+        assertEquals(14, BleMessage.GET_BATTERY.code)
+        assertEquals(15, BleMessage.BATTERY.code)
+        assertEquals(16, BleMessage.GET_VPN_SHARE.code)
+        assertEquals(17, BleMessage.ENABLE_VPN_SHARE.code)
+        assertEquals(18, BleMessage.DISABLE_VPN_SHARE.code)
+        assertEquals(19, BleMessage.VPN_SHARE_STATUS.code)
+
+        val hello = BleFrame(BleMessage.HELLO, id, "VPN_SHARE")
+        val status = BleFrame(BleMessage.VPN_SHARE_STATUS, id, "WAITING_FOR_VPN")
+        val decoder = BleFrameDecoder()
+        assertEquals(
+            listOf(hello, status),
+            decoder.append(BleFrameCodec.encode(hello) + BleFrameCodec.encode(status)),
+        )
+    }
 }
 
 

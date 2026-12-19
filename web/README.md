@@ -34,11 +34,14 @@ and the [MDN browser compatibility table](https://developer.mozilla.org/en-US/do
    appears. The device picker may show an unnamed device.
 3. Start, stop, or refresh the hotspot status. After starting it, join from
    your device’s Wi-Fi settings.
+4. When connected to a server built with VPN sharing support and Root enabled,
+   use **Share Android VPN** to route the active hotspot through the Android
+   device’s IPv4 VPN.
 
 If you see repeated timeouts, update Android Server. Current server builds
 support small GATT notification packets when the browser or operating system
 does not negotiate a larger MTU. Hotspot control remains available on older
-v1 server builds that do not report battery level.
+v1 server builds that do not report battery level or support VPN sharing.
 
 ## Install as a web app and use offline
 

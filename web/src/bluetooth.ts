@@ -1,5 +1,19 @@
 import { encodeFrame, FrameDecoder, message, uuid, type Frame } from './protocol.ts';
 
+export const vpnShareLabels = {
+  UNSUPPORTED: 'Update the Android server to use VPN sharing.',
+  ROOT_REQUIRED: 'Select and authorize Root on the Android server.',
+  HOTSPOT_REQUIRED: 'Start the Wi-Fi hotspot first.',
+  OFFLOAD_ACTIVE: 'Tethering offload must be disabled on the Android server.',
+  NO_VPN: 'Connect a VPN with an IPv4 default route and DNS.',
+  WAITING_FOR_VPN: 'VPN unavailable. Hotspot internet is blocked.',
+  FAILED: 'Android could not set up VPN sharing.',
+  CLEANUP_FAILED: 'VPN rule cleanup failed. Try turning sharing off again.',
+  OFF: 'Off',
+  ON: 'On',
+} as const;
+export type VpnShareStatus = keyof typeof vpnShareLabels;
+
 export type HotspotStatus = 'IDLE' | 'STARTING' | 'ACTIVE' | 'STOPPING' | 'FAILED' | 'UNSUPPORTED';
 
 const statuses: readonly HotspotStatus[] = [
@@ -22,6 +36,7 @@ const protocolErrors: Record<string, string> = {
 
 interface SessionEvents {
   status: (status: HotspotStatus) => void;
+  vpnStatus?: (status: VpnShareStatus) => void;
   battery: (level: number) => void;
   warning: (message: string) => void;
   disconnected: (message: string) => void;
@@ -47,6 +62,7 @@ export class BluetoothSession {
   private batteryRequest?: { id: string; legacyErrorDeadline: number };
   private writeQueue = Promise.resolve();
   private closed = false;
+  private supportsVpnSharing = false;
   readonly device: BluetoothDevice;
   private readonly events: SessionEvents;
 
@@ -71,14 +87,43 @@ export class BluetoothSession {
     this.notifications.addEventListener('characteristicvaluechanged', this.onNotification);
     await this.notifications.startNotifications();
 
-    const hello = await this.request(message.hello, message.helloAck);
-    if (hello.payload !== 'v1') throw new Error('This Android server uses a different BlueHotspot protocol version.');
-    await this.readStatus();
+    const hello = await this.request(message.hello, message.helloAck, 'VPN_SHARE');
+    this.supportsVpnSharing = hello.payload === 'v1+vpn-share';
+    if (!this.supportsVpnSharing && hello.payload !== 'v1') {
+      throw new Error('This Android server uses a different BlueHotspot protocol version.');
+    }
+    await this.refresh();
     const id = crypto.randomUUID();
     this.batteryRequest = { id, legacyErrorDeadline: performance.now() + requestTimeoutMs };
     void this.write({ type: message.getBattery, requestId: id, payload: '' }).catch(() => {
       this.batteryRequest = undefined;
     });
+  }
+
+  async refresh(): Promise<void> {
+    await this.readStatus();
+    if (this.supportsVpnSharing) {
+      await this.request(message.getVpnShare, message.vpnShareStatus);
+    } else {
+      this.events.vpnStatus?.('UNSUPPORTED');
+    }
+  }
+
+  async setVpnSharing(enabled: boolean): Promise<void> {
+    if (!this.supportsVpnSharing) throw new Error(vpnShareLabels.UNSUPPORTED);
+    try {
+      await this.request(
+        enabled ? message.enableVpnShare : message.disableVpnShare,
+        message.vpnShareStatus,
+        '',
+        45_000,
+      );
+    } catch (error) {
+      if (!this.closed) {
+        await this.request(message.getVpnShare, message.vpnShareStatus).catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   async readStatus(): Promise<HotspotStatus> {
@@ -126,24 +171,32 @@ export class BluetoothSession {
       const characteristic = this.command;
       if (!characteristic) throw new Error('The Bluetooth command channel is unavailable.');
       const bytes = encodeFrame(frame);
-      // All v1 commands here have empty payloads and fit in the default 20-byte ATT value.
-      if (typeof characteristic.writeValueWithResponse === 'function') {
-        await characteristic.writeValueWithResponse(bytes);
-      } else {
-        await characteristic.writeValue(bytes);
+      for (let offset = 0; offset < bytes.length; offset += 20) {
+        this.ensureOpen();
+        const chunk = bytes.slice(offset, offset + 20);
+        if (typeof characteristic.writeValueWithResponse === 'function') {
+          await characteristic.writeValueWithResponse(chunk);
+        } else {
+          await characteristic.writeValue(chunk);
+        }
       }
     });
     this.writeQueue = queued.catch(() => undefined);
     return queued;
   }
 
-  private async request(type: Frame['type'], responseType: Frame['type']): Promise<Frame> {
+  private async request(
+    type: Frame['type'],
+    responseType: Frame['type'],
+    payload = '',
+    timeout = requestTimeoutMs,
+  ): Promise<Frame> {
     this.ensureOpen();
     if (this.pending) throw new Error('Another Bluetooth request is already in progress.');
     const id = crypto.randomUUID();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const response = new Promise<Frame>((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('The Android server did not respond over Bluetooth.')), requestTimeoutMs);
+      timer = setTimeout(() => reject(new Error('The Android server did not respond over Bluetooth.')), timeout);
       this.pending = {
         id,
         receive: (frame) => {
@@ -157,7 +210,7 @@ export class BluetoothSession {
       };
     });
     try {
-      const [frame] = await Promise.all([response, this.write({ type, requestId: id, payload: '' })]);
+      const [frame] = await Promise.all([response, this.write({ type, requestId: id, payload })]);
       return frame;
     } finally {
       clearTimeout(timer);
@@ -204,6 +257,9 @@ export class BluetoothSession {
         if (this.handleBatteryReply(frame)) continue;
         const status = this.statusFrom(frame);
         if (status) this.events.status(status);
+        if (frame.type === message.vpnShareStatus && Object.hasOwn(vpnShareLabels, frame.payload)) {
+          this.events.vpnStatus?.(frame.payload as VpnShareStatus);
+        }
         if (this.pending?.id === frame.requestId) {
           this.pending.receive(frame);
         } else if (frame.type === message.error) {
