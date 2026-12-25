@@ -4,7 +4,7 @@ kotlin = "2.5.0"
 composeBom = "2026.12.00"
 # The BOM still pins every other Compose artifact. Material 3 is overridden on purpose because
 # the official navigation transition presets only ship in the 1.6 alpha line.
-material3 = "1.6.0-alpha02"
+material3 = "1.6.0-alpha03"
 coreKtx = "1.19.1"
 activityCompose = "1.12.0"
 lifecycle = "2.10.0"
