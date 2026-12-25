@@ -59,7 +59,7 @@ saved rules. Rebooting also clears the kernel's temporary rules.
 ## Build
 
 Open `android/` in Android Studio or use the checked-in Gradle Wrapper.
-The app compiles against Android SDK Platform 37.1. Build versions are pinned
+The app compiles against Android SDK Platform 37.2. Build versions are pinned
 in the [version catalog](gradle/libs.versions.toml) and
 [Gradle Wrapper configuration](gradle/wrapper/gradle-wrapper.properties).
 
