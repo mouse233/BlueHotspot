@@ -2,13 +2,18 @@
 agp = "9.5.3"
 kotlin = "2.5.0"
 composeBom = "2026.12.00"
+# The BOM still pins every other Compose artifact. Material 3 is overridden on purpose because
+# the official navigation transition presets only ship in the 1.6 alpha line.
+material3 = "1.6.0-alpha02"
 coreKtx = "1.19.1"
 activityCompose = "1.12.0"
 lifecycle = "2.10.0"
 coroutines = "1.11.0"
 librootkotlinx = "1.2.1"
 shizuku = "13.1.5"
-navigation3 = "1.2.2"
+# 1.3.0-alpha01 moved NavDisplay onto DeferredAnimatedContent, which fixes the predictive-back
+# handoff (b/430807423); alpha06 is the newest 1.3 build.
+navigation3 = "1.3.0-alpha06"
 serialization = "1.13.0"
 
 [libraries]
@@ -19,7 +24,7 @@ androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
-androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
 
 androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }

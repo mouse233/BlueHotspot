@@ -19,7 +19,7 @@ android {
     namespace = "io.github.mouse233.bluehotspot.server"
     compileSdk {
         version = release(37) {
-            minorApiLevel = 1
+            minorApiLevel = 2
         }
     }
 
