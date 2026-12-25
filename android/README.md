@@ -78,6 +78,14 @@ sh ./gradlew :server:lint :server:test :server:assembleDebug
 The debug APK is written to `server/build/outputs/apk/debug/server-debug.apk`.
 The Android application ID is `io.github.mouse233.bluehotspot.server`.
 
+Local builds default to `versionCode = 5` and `versionName = "1.1.1"`. Release
+and rolling Beta CI builds pass deterministic `-PversionCode` and `-PversionName`
+properties from [`scripts/resolve-version.sh`](../scripts/resolve-version.sh).
+Because Beta builds share the same application ID and signing key as Stable
+with a higher `versionCode` (`1000 + commit_count * 2`), installing Beta lets
+you upgrade in place without losing data, but Android will not downgrade back
+to an older Stable release without uninstalling first.
+
 ## BLE control
 
 The server implements the [BlueHotspot v1 protocol](../docs/protocol/PROTOCOL.md).

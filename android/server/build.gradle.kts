@@ -5,6 +5,16 @@ plugins {
     id("org.jetbrains.kotlin.plugin.parcelize")
 }
 
+// CI passes deterministic values from scripts/resolve-version.sh. Local builds fall back to
+// the last release defaults so offline builds stay reproducible without running git.
+val resolvedVersionCode = providers.gradleProperty("versionCode").orNull?.let { raw ->
+    requireNotNull(raw.toIntOrNull()) { "versionCode ($raw) must be an integer" }
+} ?: 5
+require(resolvedVersionCode >= 1) {
+    "versionCode ($resolvedVersionCode) must be positive"
+}
+val resolvedVersionName = providers.gradleProperty("versionName").orNull?.takeIf { it.isNotBlank() } ?: "1.1.1"
+
 android {
     namespace = "io.github.mouse233.bluehotspot.server"
     compileSdk {
@@ -17,8 +27,8 @@ android {
         applicationId = "io.github.mouse233.bluehotspot.server"
         minSdk = 36
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.1.1"
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
     }
 
     buildTypes {

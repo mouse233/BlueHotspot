@@ -60,8 +60,12 @@ in Android’s system settings and leaves Wi-Fi joining to the user.
 - **Android Server** uses the checked-in Gradle Wrapper under `android/`.
   [Android CI](.github/workflows/android.yml) runs lint, unit tests, and a debug
   build, then uploads `BlueHotspot-android-server-debug`. The
-  [Release workflow](.github/workflows/release.yml) builds and publishes a signed
-  server APK for version tags. See the [local build instructions](android/README.md#build).
+  [Release workflow](.github/workflows/release.yml) builds and publishes signed
+  server APKs with `SHA256SUMS.txt`: immutable releases for `v*` tags, and a
+  rolling `beta` pre-release when Android Server or release workflow files
+  change on `main`. Version names and `versionCode` values are derived
+  deterministically from git history via `scripts/resolve-version.sh`. See the
+  [local build instructions](android/README.md#build).
 - **Web Client** requires Node.js 24 for the CI-equivalent build. From `web/`,
   run `npm ci`, `npm test`, and `npm run build`. The
   [GitHub Pages workflow](.github/workflows/web-pages.yml) publishes
