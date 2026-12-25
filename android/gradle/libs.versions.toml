@@ -13,7 +13,7 @@ librootkotlinx = "1.2.1"
 shizuku = "13.1.5"
 # 1.3.0-alpha01 moved NavDisplay onto DeferredAnimatedContent, which fixes the predictive-back
 # handoff (b/430807423); alpha06 is the newest 1.3 build.
-navigation3 = "1.3.0-alpha06"
+navigation3 = "1.3.0-alpha07"
 serialization = "1.13.0"
 
 [libraries]
