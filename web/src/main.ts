@@ -2,6 +2,7 @@ import './style.css';
 import {
   BluetoothSession,
   chooseDevice,
+  DiscoveryError,
   vpnShareLabels,
   type HotspotStatus,
   type VpnShareStatus,
@@ -273,7 +274,7 @@ async function connectDevice(): Promise<void> {
     resetConnection(selected);
     if (!selected && error instanceof DOMException && error.name === 'NotFoundError') {
       showNotice(connectionNotice, 'No device was selected. Keep the Android server running nearby, then try again.');
-    } else if (selected) {
+    } else if (selected && !(error instanceof DiscoveryError)) {
       showNotice(connectionNotice, `${errorText(error)} Check the Android server and accept any system pairing prompt before reconnecting.`);
     } else {
       showNotice(connectionNotice, errorText(error));

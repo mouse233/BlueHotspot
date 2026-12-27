@@ -54,6 +54,44 @@ export function chooseDevice(): Promise<BluetoothDevice> {
   return navigator.bluetooth.requestDevice({ filters: [{ services: [uuid.service] }] });
 }
 
+export class DiscoveryError extends Error {}
+
+function isMissingCharacteristic(error: unknown): boolean {
+  return error instanceof Error &&
+    (error.name === 'NotFoundError' || /no characteristics? matching/i.test(error.message));
+}
+
+async function discoverChannels(service: BluetoothRemoteGATTService) {
+  // Some Web Bluetooth bridges miss custom UUIDs in filtered lookups.
+  let characteristics: BluetoothRemoteGATTCharacteristic[] = [];
+  if (typeof service.getCharacteristics === 'function') {
+    try {
+      characteristics = await service.getCharacteristics();
+    } catch (error) {
+      if (!isMissingCharacteristic(error) && !(error instanceof Error && error.name === 'NotSupportedError')) throw error;
+    }
+  }
+
+  async function find(id: string, name: string) {
+    const match = characteristics.find(item => item.uuid.toLowerCase() === id);
+    if (match) return match;
+    try {
+      const characteristic = await service.getCharacteristic(id);
+      if (characteristic) return characteristic;
+    } catch (error) {
+      if (!isMissingCharacteristic(error)) throw error;
+    }
+    throw new DiscoveryError(
+      `Bluetooth could not find the BlueHotspot ${name} characteristic (${id}). Restart the Android server, reload this page and reconnect.`,
+    );
+  }
+
+  const info = await find(uuid.deviceInfo, 'device info');
+  const command = await find(uuid.command, 'command');
+  const notifications = await find(uuid.event, 'event');
+  return { info, command, notifications };
+}
+
 export class BluetoothSession {
   private readonly decoder = new FrameDecoder();
   private command?: BluetoothRemoteGATTCharacteristic;
@@ -77,13 +115,13 @@ export class BluetoothSession {
     const gatt = await this.device.gatt.connect();
     this.ensureOpen();
     const service = await gatt.getPrimaryService(uuid.service);
-    this.command = await service.getCharacteristic(uuid.command);
-    const info = await service.getCharacteristic(uuid.deviceInfo);
+    const { info, command, notifications } = await discoverChannels(service);
+    this.ensureOpen();
     // Reading the encrypted characteristic gives the OS an opportunity to pair.
     await info.readValue();
     this.ensureOpen();
-    this.notifications = await service.getCharacteristic(uuid.event);
-    this.ensureOpen();
+    this.command = command;
+    this.notifications = notifications;
     this.notifications.addEventListener('characteristicvaluechanged', this.onNotification);
     await this.notifications.startNotifications();
 

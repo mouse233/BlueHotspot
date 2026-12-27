@@ -60,21 +60,22 @@ function mockPeripheral({
       }
     },
   };
+  const service = {
+    getCharacteristic: async (id) => ({
+      [uuid.deviceInfo]: { readValue: async () => operations.push('encrypted read') },
+      [uuid.command]: command,
+      [uuid.event]: notifications,
+    })[id],
+  };
   device.gatt = {
     connect: async () => device.gatt,
     disconnect: () => {},
     getPrimaryService: async (id) => {
       assert.equal(id, uuid.service);
-      return {
-        getCharacteristic: async (id) => ({
-          [uuid.deviceInfo]: { readValue: async () => operations.push('encrypted read') },
-          [uuid.command]: command,
-          [uuid.event]: notifications,
-        })[id],
-      };
+      return service;
     },
   };
-  return { device, operations, notify };
+  return { device, service, operations, notify };
 }
 
 function openSession(device, overrides = {}) {
@@ -98,6 +99,62 @@ test('the session pairs through an encrypted read, subscribes, and confirms star
       message.getBattery, message.start, message.getStatus, message.stop, message.getStatus]);
     assert.deepEqual(statuses, ['IDLE', 'ACTIVE', 'ACTIVE', 'IDLE', 'IDLE']);
     assert.deepEqual(vpnStatuses, ['UNSUPPORTED']);
+  } finally {
+    session.disconnect();
+  }
+});
+
+test('unfiltered discovery works when the bridge misses individual UUIDs', async () => {
+  const { device, service, operations } = mockPeripheral();
+  const channels = await Promise.all([uuid.event, uuid.command, uuid.deviceInfo].map(async id =>
+    Object.assign(await service.getCharacteristic(id), { uuid: id.toUpperCase() })));
+  service.getCharacteristics = async () => channels;
+  service.getCharacteristic = async () => assert.fail('unexpected filtered lookup');
+  const session = openSession(device);
+  try {
+    await session.open();
+    assert.deepEqual(operations.slice(0, 4), ['encrypted read', 'subscribe', message.hello, message.getStatus]);
+  } finally {
+    session.disconnect();
+  }
+});
+
+test('unsupported enumeration falls back to individual lookups', async () => {
+  const { device, service } = mockPeripheral();
+  service.getCharacteristics = async () => { throw new DOMException('Unsupported', 'NotSupportedError'); };
+  const session = openSession(device);
+  try {
+    await session.open();
+  } finally {
+    session.disconnect();
+  }
+});
+
+test('a discovery transport failure is preserved without starting pairing', async () => {
+  const { device, service, operations } = mockPeripheral();
+  const failure = new DOMException('Disconnected', 'NetworkError');
+  service.getCharacteristics = async () => { throw failure; };
+  const session = openSession(device);
+  try {
+    await assert.rejects(session.open(), error => error === failure);
+    assert.deepEqual(operations, []);
+  } finally {
+    session.disconnect();
+  }
+});
+
+test('a partial service listing falls back to individual discovery and identifies a missing command', async () => {
+  const { device, service, operations } = mockPeripheral();
+  const info = await service.getCharacteristic(uuid.deviceInfo);
+  service.getCharacteristics = async () => [{ ...info, uuid: uuid.deviceInfo }];
+  service.getCharacteristic = async (id) => {
+    assert.equal(id, uuid.command);
+    throw new Error(`No Characteristics matching UUID ${id} found in Service with UUID ${uuid.service}.`);
+  };
+  const session = openSession(device);
+  try {
+    await assert.rejects(session.open(), /command characteristic .*Restart the Android server/);
+    assert.deepEqual(operations, []);
   } finally {
     session.disconnect();
   }
