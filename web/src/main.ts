@@ -59,7 +59,7 @@ interface HotspotCopy {
 const hotspotCopy: Record<HotspotStatus, HotspotCopy> = {
   IDLE: { title: 'Hotspot is off' },
   STARTING: { title: 'Starting hotspot…' },
-  ACTIVE: { title: 'Hotspot is on', description: 'Join it from Wi-Fi settings.' },
+  ACTIVE: { title: 'Hotspot is on' },
   STOPPING: { title: 'Stopping hotspot…' },
   FAILED: { title: 'Hotspot error', description: 'Check the Android server app for details.' },
   UNSUPPORTED: { title: 'Hotspot control unavailable', description: 'Check the Android server’s permission settings.' },
