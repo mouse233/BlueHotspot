@@ -34,27 +34,23 @@ backends use the hotspot already configured in Android settings.
 
 ## Sharing the server's VPN
 
-Select and authorize the **Root** backend, connect a VPN with an IPv4 default
-route and IPv4 DNS, and start the hotspot. Turn on **Share current VPN** on the
-server or **Share Android VPN** in the [Web Client](../web/README.md). Only one
-tethered Wi-Fi interface and one Android VPN are supported at a time.
+1. Install and open [VPN Hotspot](https://github.com/Mygod/VPNHotspot)
+   (`be.mygod.vpnhotspot`) on the Android server. Grant VPN Hotspot Root
+   access and configure the upstream and fallback settings in that app.
+2. Select and authorize **Root** in BlueHotspot, then start the Wi-Fi hotspot.
+3. Turn on **Share via VPN Hotspot** in BlueHotspot or **Share Android VPN**
+   in the [Web Client](../web/README.md). Turn the switch off to remove the
+   active Wi-Fi interface from VPN Hotspot.
 
-Sharing is off by default and ends when the hotspot stops. It redirects
-IPv4 DNS to the VPN's configured resolver and blocks IPv6 forwarding on the
-hotspot interface. When the VPN disappears and the hotspot remains up, the
-server keeps forwarding blocked and resumes when a usable VPN returns.
-Turning sharing off restores the hotspot's regular routing.
+BlueHotspot calls VPN Hotspot's `TetheringService` through its Root helper.
+VPN Hotspot manages forwarding, DNS and cleanup when the interface goes away.
+**On** means VPN Hotspot manages that interface. Check the upstream in VPN
+Hotspot, especially if a fallback is configured.
 
-Tethering hardware and eBPF offload can bypass firewall rules. For sharing,
-the server requires the Android developer option **Tethering hardware
-acceleration** to be off and the ROM's tethering BPF offload to be disabled.
-The ROM controls the BPF setting separately. The server checks both in
-`dumpsys tethering` and leaves the device settings to the system or ROM.
-If the controller reports an offload error, check the server log for the
-failed check. Leave both off while sharing is active.
-
-If the server process is killed, its next launch attempts to clean up any
-saved rules. Rebooting also clears the kernel's temporary rules.
+The service extras and read-only status check were tested with VPN Hotspot
+2.19.1. These internal details can change between versions. If sharing is
+active in the previous built-in implementation, turn it off before upgrading
+or reboot once to clear temporary rules.
 
 ## Build
 

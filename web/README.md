@@ -34,9 +34,10 @@ and the [MDN browser compatibility table](https://developer.mozilla.org/en-US/do
    appears. The device picker may show an unnamed device.
 3. Use the switch to start or stop the hotspot. After starting it, join from
    your device’s Wi-Fi settings.
-4. When connected to a server built with VPN sharing support and Root enabled,
-   use **Share Android VPN** to route the active hotspot through the Android
-   device’s IPv4 VPN.
+4. Install and authorize [VPN Hotspot](https://github.com/Mygod/VPNHotspot)
+   on the Android server and select Root in BlueHotspot. **Share Android VPN**
+   toggles the active Wi-Fi interface in VPN Hotspot. Its upstream and fallback
+   settings determine how connected clients reach the internet.
 
 If you see repeated timeouts, update Android Server. Current server builds
 support small GATT notification packets when the browser or operating system

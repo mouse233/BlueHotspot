@@ -14,6 +14,10 @@
     <!-- Signature|privileged; declaring it does not grant it to an ordinary APK. -->
     <uses-permission android:name="android.permission.TETHER_PRIVILEGED" tools:ignore="ProtectedPermissions" />
 
+    <queries>
+        <package android:name="be.mygod.vpnhotspot" />
+    </queries>
+
     <application
         android:name=".BlueHotspotApplication"
         android:allowBackup="false"

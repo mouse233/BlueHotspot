@@ -31,15 +31,8 @@ internal class RootTetheringBackend(
     override suspend fun stop(): TetheringBackendResult =
         execute { remote, callback -> remote.stop(callback) }
 
-    suspend fun updateVpnShare(
-        mode: String,
-        downstream: String,
-        upstream: String = "",
-        dns: String = "",
-        table: Int = 0,
-        subnet: String = "",
-    ): TetheringBackendResult = execute { remote, callback ->
-        remote.updateVpnShare(mode, downstream, upstream, dns, table, subnet, callback)
+    suspend fun vpnHotspot(operation: Int, downstream: String): TetheringBackendResult = execute { remote, callback ->
+        remote.vpnHotspot(operation, downstream, callback)
     }
 
     private suspend fun execute(

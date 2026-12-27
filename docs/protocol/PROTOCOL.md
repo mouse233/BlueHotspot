@@ -108,14 +108,15 @@ finish an operation.
 | State | Meaning |
 | --- | --- |
 | `OFF` | VPN sharing is off. |
-| `ON` | The active hotspot is using the server's IPv4 VPN. |
-| `WAITING_FOR_VPN` | Sharing is still enabled, and forwarding is blocked until the VPN becomes available again. |
-| `ROOT_REQUIRED` | Direct Root is required. |
+| `ON` | VPN Hotspot manages the active Wi-Fi interface. Its settings determine the upstream. |
+| `APP_REQUIRED` | Install or enable VPN Hotspot on the server. |
+| `ROOT_REQUIRED` | Select and authorize the Root backend. |
 | `HOTSPOT_REQUIRED` | Start the Wi-Fi hotspot first. |
-| `NO_VPN` | A single active VPN with an IPv4 default route and DNS is required. |
-| `OFFLOAD_ACTIVE` | The server cannot verify that hardware and eBPF tethering offload are disabled. |
-| `FAILED` | The server could not enable VPN sharing. |
-| `CLEANUP_FAILED` | A routing change failed and the state of the remaining rules requires a cleanup retry. |
+| `FAILED` | The server could not confirm the VPN Hotspot state. |
+| `CLEANUP_FAILED` | The server could not confirm that VPN Hotspot released the interface. |
+
+Older servers can also send `WAITING_FOR_VPN`, `NO_VPN` and `OFFLOAD_ACTIVE`
+for their built-in routing implementation.
 
 `PAIR_REQUEST`, `PAIR_APPROVED`, and `PAIR_REJECTED` are reserved for a future
 app-level trust flow; BLE link encryption is the v1 authentication boundary.

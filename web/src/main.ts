@@ -190,7 +190,7 @@ function render(): void {
     : connected ? 'Checking…' : 'Connect a device to continue.';
   vpnStatus.dataset.state = !vpnBusy && vpn === 'ON' ? 'active'
     : !vpnBusy && vpn === 'WAITING_FOR_VPN' ? 'warn'
-    : !vpnBusy && (vpn === 'OFFLOAD_ACTIVE' || vpn === 'FAILED' || vpn === 'CLEANUP_FAILED') ? 'error'
+    : !vpnBusy && (vpn === 'APP_REQUIRED' || vpn === 'OFFLOAD_ACTIVE' || vpn === 'FAILED' || vpn === 'CLEANUP_FAILED') ? 'error'
     : 'default';
 }
 

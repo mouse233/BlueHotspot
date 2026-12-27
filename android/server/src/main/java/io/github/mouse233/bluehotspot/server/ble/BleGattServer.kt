@@ -360,6 +360,7 @@ internal class BleGattServer(
             when (frame.type) {
                 BleMessage.ENABLE_VPN_SHARE -> vpnSharing.setEnabled(true)
                 BleMessage.DISABLE_VPN_SHARE -> vpnSharing.setEnabled(false)
+                BleMessage.GET_VPN_SHARE -> vpnSharing.refresh()
                 else -> Unit
             }
             synchronized(decoders) {

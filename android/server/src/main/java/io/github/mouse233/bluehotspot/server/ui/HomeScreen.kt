@@ -225,7 +225,6 @@ internal fun HomeScreen(
                         RowDivider()
                         val vpnEnabled = vpnShareState in setOf(
                             VpnShareState.ON,
-                            VpnShareState.WAITING_FOR_VPN,
                             VpnShareState.CLEANUP_FAILED,
                         )
                         Row(
@@ -236,7 +235,7 @@ internal fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("Share current VPN", style = MaterialTheme.typography.bodyLarge)
+                                Text("Share via VPN Hotspot", style = MaterialTheme.typography.bodyLarge)
                                 Text(
                                     if (vpnSharePending) "Updating…" else vpnShareState.label(),
                                     style = MaterialTheme.typography.bodySmall,
@@ -503,11 +502,9 @@ private fun TetheringState.label(): String = when (this) {
 private fun VpnShareState.label(): String = when (this) {
     VpnShareState.ROOT_REQUIRED -> "Select and authorize Root on the Android server."
     VpnShareState.HOTSPOT_REQUIRED -> "Start the Wi-Fi hotspot first."
-    VpnShareState.OFFLOAD_ACTIVE -> "Tethering offload must be disabled on the Android server."
-    VpnShareState.NO_VPN -> "Connect a VPN with an IPv4 default route and DNS."
-    VpnShareState.WAITING_FOR_VPN -> "VPN unavailable. Hotspot internet is blocked."
-    VpnShareState.FAILED -> "Android could not set up VPN sharing."
-    VpnShareState.CLEANUP_FAILED -> "VPN rule cleanup failed. Try turning sharing off again."
+    VpnShareState.APP_REQUIRED -> "Install or enable VPN Hotspot, then try again."
+    VpnShareState.FAILED -> "Check VPN Hotspot and its Root authorization."
+    VpnShareState.CLEANUP_FAILED -> "Check VPN Hotspot and try turning sharing off again."
     VpnShareState.OFF -> "Off"
     VpnShareState.ON -> "On"
 }

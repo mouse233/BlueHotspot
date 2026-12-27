@@ -276,12 +276,13 @@ test('a negotiated VPN switch tracks responses and changes from other controller
   });
   try {
     await session.open();
+    notify(message.vpnShareStatus, 'APP_REQUIRED');
     await session.setVpnSharing(true);
     notify(message.vpnShareStatus, 'WAITING_FOR_VPN');
     await session.setVpnSharing(false);
     assert.deepEqual(operations, ['encrypted read', 'subscribe', message.hello, message.getStatus,
       message.getVpnShare, message.getBattery, message.enableVpnShare, message.disableVpnShare]);
-    assert.deepEqual(vpnStatuses, ['OFF', 'ON', 'WAITING_FOR_VPN', 'OFF']);
+    assert.deepEqual(vpnStatuses, ['OFF', 'APP_REQUIRED', 'ON', 'WAITING_FOR_VPN', 'OFF']);
     assert.deepEqual(levels, [87]);
   } finally {
     session.disconnect();
