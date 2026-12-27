@@ -21,7 +21,7 @@ const statuses: readonly HotspotStatus[] = [
 ];
 
 const protocolErrors: Record<string, string> = {
-  BUSY: 'The Android server is busy. Wait a moment and refresh the status.',
+  BUSY: 'The Android server is busy. Wait a moment and try again.',
   INVALID_MESSAGE: 'The Android server could not read the command.',
   NOT_AUTHENTICATED: 'The Android server requires Bluetooth pairing. Reconnect and accept the system prompt.',
   PAIRING_REQUIRED: 'Reconnect and accept the Bluetooth pairing prompt on both devices.',
@@ -185,7 +185,7 @@ export class BluetoothSession {
         throw new Error(enabled ? protocolErrors.TETHERING_START_FAILED : protocolErrors.TETHERING_STOP_FAILED);
       }
     }
-    throw new Error('Android did not confirm the requested hotspot state. Refresh the status before trying again.');
+    throw new Error('Android did not confirm the requested hotspot state. Reconnect to check the status.');
   }
 
   disconnect(): void {

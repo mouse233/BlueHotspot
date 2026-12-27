@@ -291,34 +291,14 @@ main {
   color: var(--error);
 }
 
-.row-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.row-hint {
   margin: 0 12px;
   padding: 9px 0 10px;
   border-top: 1px solid var(--border);
-}
-
-.row-foot[data-empty="true"] {
-  justify-content: flex-end;
-}
-
-.row-hint {
-  min-width: 0;
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.45;
   overflow-wrap: anywhere;
-}
-
-.refresh {
-  margin: -4px -6px -4px 0;
-}
-
-.refresh[data-busy="true"] svg {
-  animation: spin 900ms linear infinite;
 }
 
 .inline-alert {
@@ -333,7 +313,7 @@ main {
 }
 
 .row + .inline-alert,
-.row-foot + .inline-alert {
+.row-hint + .inline-alert {
   margin-top: -2px;
 }
 

@@ -15,7 +15,6 @@ function element<T extends Element = HTMLElement>(id: string): T {
 }
 
 const connect = element<HTMLButtonElement>('connect');
-const refresh = element<HTMLButtonElement>('refresh');
 const hotspotToggle = element<HTMLButtonElement>('hotspot-toggle');
 const deviceTitle = element('device-title');
 const deviceDescription = element('device-description');
@@ -26,7 +25,6 @@ const connectionNotice = element('connection-notice');
 const hotspotNotice = element('hotspot-notice');
 const statusTitle = element('status-title');
 const statusDescription = element('status-description');
-const hotspotFoot = element('hotspot-foot');
 const deviceBattery = element('device-battery');
 const deviceBatteryIcon = element<SVGUseElement>('device-battery-icon');
 const deviceBatteryLevel = element('device-battery-level');
@@ -72,7 +70,7 @@ let connection: ConnectionState = 'disconnected';
 let hotspot: HotspotStatus | undefined;
 let vpn: VpnShareStatus | undefined;
 let battery: number | null = null;
-let action: 'refresh' | 'start' | 'stop' | 'vpn-on' | 'vpn-off' | undefined;
+let action: 'start' | 'stop' | 'vpn-on' | 'vpn-off' | undefined;
 
 function deviceName(): string {
   return session?.device.name?.trim() || 'BlueHotspot Android server';
@@ -178,12 +176,6 @@ function render(): void {
   hotspotToggle.dataset.busy = String(switchBusy);
   hotspotToggle.setAttribute('aria-busy', String(switchBusy));
   hotspotToggle.disabled = !connected || busy || changing || !hotspot || hotspot === 'UNSUPPORTED';
-
-  refresh.hidden = !connected;
-  refresh.disabled = !connected || busy;
-  refresh.dataset.busy = String(action === 'refresh');
-  hotspotFoot.hidden = !connected;
-  hotspotFoot.dataset.empty = String(!copy.description);
 
   const vpnOn = vpn === 'ON' || vpn === 'WAITING_FOR_VPN' || vpn === 'CLEANUP_FAILED';
   const vpnBusy = action === 'vpn-on' || action === 'vpn-off';
@@ -291,8 +283,7 @@ async function runAction(next: NonNullable<typeof action>): Promise<void> {
   action = next;
   render();
   try {
-    if (next === 'refresh') await current.refresh();
-    else if (next === 'vpn-on' || next === 'vpn-off') await current.setVpnSharing(next === 'vpn-on');
+    if (next === 'vpn-on' || next === 'vpn-off') await current.setVpnSharing(next === 'vpn-on');
     else await current.setHotspot(next === 'start');
   } catch (error) {
     if (current === session) showNotice(hotspotNotice, errorText(error));
@@ -309,7 +300,6 @@ hotspotToggle.addEventListener('click', () => {
   if (!hotspot || hotspot === 'STARTING' || hotspot === 'STOPPING' || hotspot === 'UNSUPPORTED') return;
   void runAction(hotspot === 'ACTIVE' ? 'stop' : 'start');
 });
-refresh.addEventListener('click', () => runAction('refresh'));
 vpnShare.addEventListener('click', () => {
   const vpnOn = vpn === 'ON' || vpn === 'WAITING_FOR_VPN' || vpn === 'CLEANUP_FAILED';
   void runAction(vpnOn ? 'vpn-off' : 'vpn-on');

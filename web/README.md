@@ -32,7 +32,7 @@ and the [MDN browser compatibility table](https://developer.mozilla.org/en-US/do
 2. Open the Web Client in a compatible browser. Select **Connect device**,
    choose the nearby server, and accept the system pairing prompt if it
    appears. The device picker may show an unnamed device.
-3. Start, stop, or refresh the hotspot status. After starting it, join from
+3. Use the switch to start or stop the hotspot. After starting it, join from
    your device’s Wi-Fi settings.
 4. When connected to a server built with VPN sharing support and Root enabled,
    use **Share Android VPN** to route the active hotspot through the Android
